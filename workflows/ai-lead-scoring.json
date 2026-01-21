@@ -1,0 +1,53 @@
+{
+  "name": "AI Lead Scoring",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "lead/inbound",
+        "httpMethod": "POST"
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "return {\n  messages: [\n    { role: 'system', content: 'You are a sales assistant. Score lead intent from 1-100. Respond ONLY JSON.' },\n    { role: 'user', content: JSON.stringify($json) }\n  ],\n  temperature: 0.1\n};"
+      },
+      "name": "Prepare AI Prompt",
+      "type": "n8n-nodes-base.function",
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "messages": "={{$json.messages}}"
+      },
+      "name": "OpenAI",
+      "type": "n8n-nodes-base.openAi",
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const result = JSON.parse($json.choices[0].message.content);\nreturn result;"
+      },
+      "name": "Parse Score",
+      "type": "n8n-nodes-base.function",
+      "position": [950, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const score = $json.score;\nif (score >= 80) return { route: 'hot', score };\nif (score >= 50) return { route: 'warm', score };\nreturn { route: 'cold', score };"
+      },
+      "name": "Route Lead",
+      "type": "n8n-nodes-base.function",
+      "position": [1200, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Prepare AI Prompt", "type": "main", "index": 0 }]] },
+    "Prepare AI Prompt": { "main": [[{ "node": "OpenAI", "type": "main", "index": 0 }]] },
+    "OpenAI": { "main": [[{ "node": "Parse Score", "type": "main", "index": 0 }]] },
+    "Parse Score": { "main": [[{ "node": "Route Lead", "type": "main", "index": 0 }]] }
+  }
+}
